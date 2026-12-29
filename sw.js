@@ -1,6 +1,6 @@
 /* الميسر — service worker: التطبيق يفتح ويعمل بدون إنترنت */
-var VERSION = 'almusar-v1';
-var CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+var VERSION = 'almusar-v2';
+var CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './splash-750x1334.png', './splash-1170x2532.png', './splash-1284x2778.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil((async function () {
@@ -26,21 +26,21 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // صفحات: من الشبكة أولًا (عشان أي تحديث يبان فورًا)، ولو مفيش نت نفتح النسخة المحفوظة
+  // صفحات: النسخة المحفوظة أولًا (يفتح فورًا وبدون إنترنت)، والتحديث بيتنزّل في الخلفية
   if (req.mode === 'navigate') {
     e.respondWith((async function () {
-      try {
-        var res = await fetch(req);
-        if (res && res.ok) {
-          var c = await caches.open(VERSION);
-          c.put('./index.html', res.clone());
-        }
+      var c0 = await caches.open(VERSION);
+      var cached = await c0.match('./index.html');
+      var net = fetch(req).then(function (res) {
+        if (res && res.ok) c0.put('./index.html', res.clone());
         return res;
-      } catch (err) {
+      }).catch(function () { return null; });
+      if (cached) { e.waitUntil(net); return cached; }
+      var res = await net;
+      if (res) return res;
+      {
         var c2 = await caches.open(VERSION);
-        var hit = await c2.match('./index.html');
-        if (hit) return hit;
-        hit = await c2.match('./');
+        var hit = await c2.match('./');
         if (hit) return hit;
         return new Response(
           '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الميسر</title><body style="font-family:serif;background:#faf6ec;color:#2a2118;text-align:center;padding:60px 20px"><h1 style="color:#0c4331">الميسر في غريب القرآن الكريم</h1><p>الصفحة مش محفوظة على الجهاز لسه. افتح التطبيق مرة واحدة والنت شغال، وبعد كده هيشتغل بدون إنترنت.</p></body></html>',
